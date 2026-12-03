@@ -224,7 +224,7 @@ document.addEventListener('DOMContentLoaded', () => {
             'Authorization': `Bearer ${groqKey}`
           },
           body: JSON.stringify({
-            model: 'llama-3.3-70b-versatile',
+            model: 'openai/gpt-oss-120b',
             messages: [
               { role: 'system', content: persona },
               { role: 'user', content: userPrompt }
@@ -254,7 +254,7 @@ document.addEventListener('DOMContentLoaded', () => {
             'Authorization': `Bearer ${mistralKey}`
           },
           body: JSON.stringify({
-            model: 'mistral-small-latest',
+            model: 'codestral-latest',
             messages: [
               { role: 'system', content: persona },
               { role: 'user', content: userPrompt }
