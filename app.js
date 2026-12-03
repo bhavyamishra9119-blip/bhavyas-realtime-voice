@@ -214,56 +214,81 @@ document.addEventListener('DOMContentLoaded', () => {
     const persona = PERSONAS[personaSelect.value] || PERSONAS.oracle;
 
     // Tier 1: Groq Ultra-Low-Latency LPU Engine (~150ms TTFT)
-    try {
-      const groqKey = localStorage.getItem('bhavya_groq_key') || '';
-      const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${groqKey}`
-        },
-        body: JSON.stringify({
-          model: 'llama-3.3-70b-versatile',
-          messages: [
-            { role: 'system', content: persona },
-            { role: 'user', content: userPrompt }
-          ],
-          max_tokens: 120,
-          temperature: 0.6
-        })
-      });
-      if (res.ok) {
-        const data = await res.json();
-        const reply = data.choices?.[0]?.message?.content;
-        if (reply) return reply.trim();
+    const groqKey = (typeof getGlobalApiKey === 'function' ? getGlobalApiKey('groq') : '') || localStorage.getItem('bhavya_groq_key') || '';
+    if (groqKey) {
+      try {
+        const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${groqKey}`
+          },
+          body: JSON.stringify({
+            model: 'llama-3.3-70b-versatile',
+            messages: [
+              { role: 'system', content: persona },
+              { role: 'user', content: userPrompt }
+            ],
+            max_tokens: 120,
+            temperature: 0.6
+          })
+        });
+        if (res.ok) {
+          const data = await res.json();
+          const reply = data.choices?.[0]?.message?.content;
+          if (reply) return reply.trim();
+        }
+      } catch(e) {
+        console.warn('Groq voice call failed, trying Mistral fallback:', e);
       }
-    } catch(e) {
-      console.warn('Groq voice call failed, trying Mistral fallback:', e);
     }
 
     // Tier 2: Mistral API Fallback
-    try {
-      const res = await fetch('https://api.mistral.ai/v1/chat/completions', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': 'Bearer '
-        },
-        body: JSON.stringify({
-          model: 'mistral-small-latest',
-          messages: [
-            { role: 'system', content: persona },
-            { role: 'user', content: userPrompt }
-          ],
-          max_tokens: 120
-        })
-      });
+    const mistralKey = (typeof getGlobalApiKey === 'function' ? getGlobalApiKey('mistral') : '') || localStorage.getItem('bhavya_mistral_key') || '';
+    if (mistralKey) {
+      try {
+        const res = await fetch('https://api.mistral.ai/v1/chat/completions', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${mistralKey}`
+          },
+          body: JSON.stringify({
+            model: 'mistral-small-latest',
+            messages: [
+              { role: 'system', content: persona },
+              { role: 'user', content: userPrompt }
+            ],
+            max_tokens: 120
+          })
+        });
 
-      if (res.ok) {
-        const data = await res.json();
-        return data.choices?.[0]?.message?.content || "System online. Ready for your next directive.";
-      }
-    } catch(e) {}
+        if (res.ok) {
+          const data = await res.json();
+          const reply = data.choices?.[0]?.message?.content;
+          if (reply) return reply;
+        }
+      } catch(e) {}
+    }
+
+    // Tier 3: Gemini 2.5 Flash Fallback
+    const geminiKey = (typeof getGlobalApiKey === 'function' ? getGlobalApiKey('gemini') : '') || localStorage.getItem('bhavya_gemini_key') || '';
+    if (geminiKey) {
+      try {
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${geminiKey}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: `${persona}\n\nUser: ${userPrompt}` }] }]
+          })
+        });
+        if (res.ok) {
+          const data = await res.json();
+          const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+          if (reply) return reply.trim();
+        }
+      } catch(e) {}
+    }
 
     // Fallback response
     return `Understood. Processing request regarding ${userPrompt.slice(0, 30)}. Systems operating at peak performance.`;
